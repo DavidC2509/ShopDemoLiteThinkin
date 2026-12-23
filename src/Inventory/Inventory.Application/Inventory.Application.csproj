@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Núcleo hexagonal: dominio + puertos + casos de uso. Sin dependencias de infraestructura ni de frameworks web. -->
+</Project>

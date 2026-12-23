@@ -1,0 +1,81 @@
+name: shopdemo
+
+x-sql-password: &sql-password ShopDemo_Passw0rd!
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: *sql-password
+    ports:
+      - "14333:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  analytics:
+    build: { context: ., args: { PROJECT: Analytics/Analytics.Api } }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Messaging__EventHubsConnectionString: "${EVENTHUBS_CONNECTION_STRING:-}"
+    ports: ["5104:8080"]
+
+  catalog:
+    build: { context: ., args: { PROJECT: Catalog/Catalog.Api } }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CatalogDatabase: "Server=sqlserver;Database=ShopDemoCatalog;User Id=sa;Password=ShopDemo_Passw0rd!;TrustServerCertificate=True"
+      Messaging__EventHubsConnectionString: "${EVENTHUBS_CONNECTION_STRING:-}"
+      Messaging__LocalForwardUrls__0: "http://inventory:8080/api/inventory/events"
+      Messaging__LocalForwardUrls__1: "http://analytics:8080/api/analytics/events"
+    ports: ["5101:8080"]
+    depends_on:
+      sqlserver: { condition: service_healthy }
+      analytics: { condition: service_started }
+
+  inventory:
+    build: { context: ., args: { PROJECT: Inventory/Inventory.Api } }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__InventoryDatabase: "Server=sqlserver;Database=ShopDemoInventory;User Id=sa;Password=ShopDemo_Passw0rd!;TrustServerCertificate=True"
+      Messaging__EventHubsConnectionString: "${EVENTHUBS_CONNECTION_STRING:-}"
+      Messaging__LocalForwardUrls__0: "http://analytics:8080/api/analytics/events"
+    ports: ["5103:8080"]
+    depends_on:
+      sqlserver: { condition: service_healthy }
+      analytics: { condition: service_started }
+
+  orders:
+    build: { context: ., args: { PROJECT: Orders/Orders.Api } }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__OrdersDatabase: "Server=sqlserver;Database=ShopDemoOrders;User Id=sa;Password=ShopDemo_Passw0rd!;TrustServerCertificate=True"
+      Services__Catalog__BaseUrl: "http://catalog:8080/"
+      Services__Inventory__BaseUrl: "http://inventory:8080/"
+      Messaging__EventHubsConnectionString: "${EVENTHUBS_CONNECTION_STRING:-}"
+      Messaging__LocalForwardUrls__0: "http://inventory:8080/api/inventory/events"
+      Messaging__LocalForwardUrls__1: "http://analytics:8080/api/analytics/events"
+    ports: ["5102:8080"]
+    depends_on:
+      sqlserver: { condition: service_healthy }
+      catalog: { condition: service_started }
+      inventory: { condition: service_started }
+      analytics: { condition: service_started }
+
+  mcp:
+    build: { context: ., args: { PROJECT: Mcp/Mcp.Api } }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Services__Catalog__BaseUrl: "http://catalog:8080/"
+      Services__Orders__BaseUrl: "http://orders:8080/"
+      Services__Inventory__BaseUrl: "http://inventory:8080/"
+      Services__Analytics__BaseUrl: "http://analytics:8080/"
+    ports: ["5105:8080"]
+    depends_on:
+      catalog: { condition: service_started }
+      orders: { condition: service_started }
+      inventory: { condition: service_started }
+      analytics: { condition: service_started }

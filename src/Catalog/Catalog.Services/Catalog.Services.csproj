@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Catalog.Command\Catalog.Command.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Messaging\Messaging.csproj" />
+  </ItemGroup>
+</Project>

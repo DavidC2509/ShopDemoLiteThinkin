@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shopdemo-secrets
+  namespace: shopdemo
+type: Opaque
+stringData:
+  # Solo demo local (Minikube). En AKS usar Azure Key Vault CSI o secretos inyectados en CI/CD.
+  SA_PASSWORD: "ShopDemo_Passw0rd!"
+  CATALOG_CONN: "Server=sqlserver;Database=ShopDemoCatalog;User Id=sa;Password=ShopDemo_Passw0rd!;TrustServerCertificate=True"
+  ORDERS_CONN: "Server=sqlserver;Database=ShopDemoOrders;User Id=sa;Password=ShopDemo_Passw0rd!;TrustServerCertificate=True"
+  INVENTORY_CONN: "Server=sqlserver;Database=ShopDemoInventory;User Id=sa;Password=ShopDemo_Passw0rd!;TrustServerCertificate=True"
+  EVENTHUBS_CONN: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sqlserver
+  namespace: shopdemo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: sqlserver }
+  template:
+    metadata:
+      labels: { app: sqlserver }
+    spec:
+      containers:
+        - name: sqlserver
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          ports: [{ containerPort: 1433 }]
+          env:
+            - { name: ACCEPT_EULA, value: "Y" }
+            - name: MSSQL_SA_PASSWORD
+              valueFrom: { secretKeyRef: { name: shopdemo-secrets, key: SA_PASSWORD } }
+          resources:
+            requests: { cpu: "250m", memory: "1Gi" }
+            limits: { cpu: "1000m", memory: "2Gi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sqlserver
+  namespace: shopdemo
+spec:
+  selector: { app: sqlserver }
+  ports: [{ port: 1433, targetPort: 1433 }]

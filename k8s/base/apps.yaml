@@ -1,0 +1,184 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics
+  namespace: shopdemo
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: analytics } }
+  template:
+    metadata: { labels: { app: analytics } }
+    spec:
+      containers:
+        - name: analytics
+          image: shopdemo-analytics:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - name: Messaging__EventHubsConnectionString
+              valueFrom: { secretKeyRef: { name: shopdemo-secrets, key: EVENTHUBS_CONN } }
+          livenessProbe: { httpGet: { path: /alive, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 5, periodSeconds: 10 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics
+  namespace: shopdemo
+spec:
+  selector: { app: analytics }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  namespace: shopdemo
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: catalog } }
+  template:
+    metadata: { labels: { app: catalog } }
+    spec:
+      containers:
+        - name: catalog
+          image: shopdemo-catalog:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - name: ConnectionStrings__CatalogDatabase
+              valueFrom: { secretKeyRef: { name: shopdemo-secrets, key: CATALOG_CONN } }
+            - name: Messaging__EventHubsConnectionString
+              valueFrom: { secretKeyRef: { name: shopdemo-secrets, key: EVENTHUBS_CONN } }
+            - { name: Messaging__LocalForwardUrls__0, value: "http://inventory/api/inventory/events" }
+            - { name: Messaging__LocalForwardUrls__1, value: "http://analytics/api/analytics/events" }
+          livenessProbe: { httpGet: { path: /alive, port: 8080 }, initialDelaySeconds: 15, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+  namespace: shopdemo
+spec:
+  selector: { app: catalog }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+  namespace: shopdemo
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: inventory } }
+  template:
+    metadata: { labels: { app: inventory } }
+    spec:
+      containers:
+        - name: inventory
+          image: shopdemo-inventory:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - name: ConnectionStrings__InventoryDatabase
+              valueFrom: { secretKeyRef: { name: shopdemo-secrets, key: INVENTORY_CONN } }
+            - name: Messaging__EventHubsConnectionString
+              valueFrom: { secretKeyRef: { name: shopdemo-secrets, key: EVENTHUBS_CONN } }
+            - { name: Messaging__LocalForwardUrls__0, value: "http://analytics/api/analytics/events" }
+          livenessProbe: { httpGet: { path: /alive, port: 8080 }, initialDelaySeconds: 15, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory
+  namespace: shopdemo
+spec:
+  selector: { app: inventory }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  namespace: shopdemo
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: orders } }
+  template:
+    metadata: { labels: { app: orders } }
+    spec:
+      containers:
+        - name: orders
+          image: shopdemo-orders:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - name: ConnectionStrings__OrdersDatabase
+              valueFrom: { secretKeyRef: { name: shopdemo-secrets, key: ORDERS_CONN } }
+            - { name: Services__Catalog__BaseUrl, value: "http://catalog/" }
+            - { name: Services__Inventory__BaseUrl, value: "http://inventory/" }
+            - name: Messaging__EventHubsConnectionString
+              valueFrom: { secretKeyRef: { name: shopdemo-secrets, key: EVENTHUBS_CONN } }
+            - { name: Messaging__LocalForwardUrls__0, value: "http://inventory/api/inventory/events" }
+            - { name: Messaging__LocalForwardUrls__1, value: "http://analytics/api/analytics/events" }
+          livenessProbe: { httpGet: { path: /alive, port: 8080 }, initialDelaySeconds: 15, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+  namespace: shopdemo
+spec:
+  selector: { app: orders }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp
+  namespace: shopdemo
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: mcp } }
+  template:
+    metadata: { labels: { app: mcp } }
+    spec:
+      containers:
+        - name: mcp
+          image: shopdemo-mcp:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: Services__Catalog__BaseUrl, value: "http://catalog/" }
+            - { name: Services__Orders__BaseUrl, value: "http://orders/" }
+            - { name: Services__Inventory__BaseUrl, value: "http://inventory/" }
+            - { name: Services__Analytics__BaseUrl, value: "http://analytics/" }
+          livenessProbe: { httpGet: { path: /alive, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, initialDelaySeconds: 5, periodSeconds: 10 }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp
+  namespace: shopdemo
+spec:
+  selector: { app: mcp }
+  ports: [{ port: 80, targetPort: 8080 }]

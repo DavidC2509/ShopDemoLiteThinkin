@@ -1,0 +1,71 @@
+### ShopDemo - colección de requests (VS Code REST Client / Visual Studio .http / Rider)
+@catalog = http://localhost:5101
+@orders = http://localhost:5102
+@inventory = http://localhost:5103
+@productId = 00000000-0000-0000-0000-000000000000
+@orderId = 00000000-0000-0000-0000-000000000000
+
+### Hito 1 - Catalog
+POST {{catalog}}/api/products
+Content-Type: application/json
+
+{ "sku": "KB-001", "name": "Teclado mecánico", "description": "Switch rojo", "price": 49.90, "category": "Periféricos" }
+
+###
+GET {{catalog}}/api/products?category=Periféricos&search=teclado
+
+###
+GET {{catalog}}/api/products/{{productId}}
+
+###
+PUT {{catalog}}/api/products/{{productId}}
+Content-Type: application/json
+
+{ "name": "Teclado mecánico v2", "description": null, "price": 54.90, "category": "Periféricos" }
+
+###
+DELETE {{catalog}}/api/products/{{productId}}
+
+### Hito 3 - Inventory
+PUT {{inventory}}/api/inventory/stock/{{productId}}
+Content-Type: application/json
+
+{ "onHand": 10 }
+
+###
+POST {{inventory}}/api/inventory/stock/{{productId}}/adjust
+Content-Type: application/json
+
+{ "delta": 5 }
+
+###
+GET {{inventory}}/api/inventory/stock
+
+###
+GET {{inventory}}/api/inventory/reservations/{{orderId}}
+
+### Hito 2 - Orders
+POST {{orders}}/api/orders
+Content-Type: application/json
+
+{ "customerId": "11111111-1111-1111-1111-111111111111", "items": [ { "productId": "{{productId}}", "quantity": 3 } ] }
+
+###
+POST {{orders}}/api/orders/{{orderId}}/confirm
+
+###
+POST {{orders}}/api/orders/{{orderId}}/cancel
+
+###
+GET {{orders}}/api/orders?customerId=11111111-1111-1111-1111-111111111111
+
+###
+GET {{orders}}/api/orders/{{orderId}}
+
+### Hito 6 - Analytics
+@analytics = http://localhost:5104
+
+GET {{analytics}}/api/analytics/events
+
+###
+GET {{analytics}}/api/analytics/summary
